@@ -23,6 +23,24 @@ const SEEN_MS = 300;
 const LONG_MS = 30 * 60_000;
 const LINEAR = { easing: Easing.linear } as const;
 
+const sayFold = (text: string) => console.log(`[perf] opening ${text} at ${Math.round(performance.now())}`);
+function watchFrames(name: string, ms: number, fold: { get: () => number }) {
+  "worklet";
+  const at: number[] = [];
+  const f: number[] = [];
+  const tick = (now: number) => {
+    at.push(now);
+    f.push(Math.round(fold.get()));
+    if (now - (at[0] ?? now) < ms) globalThis.requestAnimationFrame(tick);
+    else
+      scheduleOnRN(
+        sayFold,
+        `${name} frames ${at.map((t, i) => `${i === 0 ? 0 : Math.round(t - (at[i - 1] ?? t))}:${f[i]}`).join(" ")}`,
+      );
+  };
+  globalThis.requestAnimationFrame(tick);
+}
+
 export interface LaunchSplashProps {
   /** The session and the organization are known: it may go. */
   ready: boolean;
@@ -72,6 +90,8 @@ export function LaunchSplash({ ready, home, back = false, onShown, onDone, waiti
   const { onLayout, onSeen } = useFirstFrame(back, () => {
     onShown();
     open();
+    sayFold("begins");
+    scheduleOnUI(watchFrames, "in", 1500, fold);
     since.set(withTiming(LONG_MS, { duration: LONG_MS, ...LINEAR }));
     if (back) seen.set(withTiming(1, { duration: LAUNCH.comesBack }));
   });
@@ -110,6 +130,8 @@ export function LaunchSplash({ ready, home, back = false, onShown, onDone, waiti
   );
   useEffect(() => {
     if (!leaving) return;
+    sayFold(`goes ${landing?.sky ? "home" : "away"} ${landing?.face ? "face" : ""}`);
+    scheduleOnUI(watchFrames, "out", 2600, fold);
     // The app is in view from this moment.
     markRevealed();
     if (!reduced) {

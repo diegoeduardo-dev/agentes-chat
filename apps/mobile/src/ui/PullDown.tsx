@@ -44,6 +44,8 @@ export function usePulledPage(): PulledPage {
   return useMemo(() => ({ down, held, finger, armed }), [down, held, finger, armed]);
 }
 
+const sayPull = (what: string) => console.log(`[perf] pull ${what} ${Math.round(performance.now())}`);
+
 /**
  * Where across the screen the finger that pulls the iPhone's list is, from the list's own touches: told only while the
  * list is pulled (`y` under zero), so an ordinary scroll does nothing for it.
@@ -62,6 +64,12 @@ export function useFinger(y: SharedValue<number>, { finger }: PulledPage) {
     };
     return { at, pull };
   });
+  useAnimatedReaction(
+    () => Math.round(Math.min(0, y.get()) / 4),
+    (now, before) => {
+      if (now !== before) scheduleOnRN(sayPull, `at ${now * 4}`);
+    },
+  );
   useAnimatedReaction(
     () => y.get() < 0,
     (now, before) => {
@@ -84,9 +92,11 @@ function useAsk(onRefresh: (() => void) | undefined, loading: boolean, loaded: (
   useEffect(() => {
     if (!asked || loading) return;
     setAsked(false);
+    sayPull("loaded");
     scheduleOnUI(loaded);
   }, [asked, loading, loaded]);
   return useCallback(() => {
+    sayPull("asked");
     latest.current?.();
     setAsked(true);
   }, []);
